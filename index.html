@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>プロジェクト工数管理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ヘッダー -->
+  <header class="header">
+    <div class="header-inner">
+      <h1 class="logo"><span class="logo-icon">📊</span>プロジェクト工数管理</h1>
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-view="dashboard">ダッシュボード</button>
+        <button class="nav-tab" data-view="projects">プロジェクト</button>
+        <button class="nav-tab" data-view="tasks">タスク</button>
+        <button class="nav-tab" data-view="report">工数レポート</button>
+      </nav>
+      <div class="header-actions">
+        <button class="btn btn-secondary btn-sm" id="addProjectBtn">＋ プロジェクト</button>
+        <button class="btn btn-primary btn-sm" id="addTaskBtn">＋ タスク</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ダッシュボード -->
+  <div id="view-dashboard" class="view active">
+    <div class="content-inner">
+
+      <!-- KPIカード -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon">📁</div>
+          <div class="kpi-body">
+            <div class="kpi-value" id="kpiProjects">0</div>
+            <div class="kpi-label">プロジェクト数</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">📋</div>
+          <div class="kpi-body">
+            <div class="kpi-value" id="kpiTasks">0</div>
+            <div class="kpi-label">総タスク数</div>
+          </div>
+        </div>
+        <div class="kpi-card kpi-warn">
+          <div class="kpi-icon">⚠️</div>
+          <div class="kpi-body">
+            <div class="kpi-value" id="kpiOverdue">0</div>
+            <div class="kpi-label">期限超過</div>
+          </div>
+        </div>
+        <div class="kpi-card kpi-info">
+          <div class="kpi-icon">⏳</div>
+          <div class="kpi-body">
+            <div class="kpi-value" id="kpiThisWeek">0</div>
+            <div class="kpi-label">今週期限</div>
+          </div>
+        </div>
+        <div class="kpi-card kpi-hours">
+          <div class="kpi-icon">🕐</div>
+          <div class="kpi-body">
+            <div class="kpi-value" id="kpiEstHours">0h</div>
+            <div class="kpi-label">総予定工数</div>
+          </div>
+        </div>
+        <div class="kpi-card kpi-hours-actual">
+          <div class="kpi-icon">✅</div>
+          <div class="kpi-body">
+            <div class="kpi-value" id="kpiActHours">0h</div>
+            <div class="kpi-label">総実績工数</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 工数進捗バー -->
+      <div class="section-card">
+        <h2 class="section-title">工数消化率</h2>
+        <div id="hoursProgressArea">
+          <p class="empty-sub">タスクを登録すると工数サマリーが表示されます</p>
+        </div>
+      </div>
+
+      <!-- 2カラム -->
+      <div class="dashboard-cols">
+        <!-- 期限アラート -->
+        <div class="section-card">
+          <h2 class="section-title">⚠️ 期限アラート</h2>
+          <div id="deadlineAlerts"><p class="empty-sub">期限超過・今週期限のタスクはありません</p></div>
+        </div>
+        <!-- プロジェクト進捗 -->
+        <div class="section-card">
+          <h2 class="section-title">📁 プロジェクト進捗</h2>
+          <div id="projectProgress"><p class="empty-sub">プロジェクトがありません</p></div>
+        </div>
+      </div>
+
+      <!-- 担当者別工数（ダッシュボード版） -->
+      <div class="section-card">
+        <h2 class="section-title">👤 担当者別工数サマリー</h2>
+        <div id="assigneeHoursSummary"><p class="empty-sub">タスクを登録すると担当者別の工数が表示されます</p></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- プロジェクト一覧 -->
+  <div id="view-projects" class="view">
+    <div class="content-inner">
+      <div class="view-header">
+        <h2 class="view-title">プロジェクト一覧</h2>
+        <button class="btn btn-primary btn-sm" onclick="openProjectModal()">＋ プロジェクトを追加</button>
+      </div>
+      <div class="project-grid" id="projectGrid"></div>
+      <div class="empty-state" id="projectEmpty" style="display:none">
+        <div class="empty-icon">📁</div>
+        <p class="empty-text">プロジェクトがありません</p>
+        <p class="empty-sub">「プロジェクトを追加」から新しいプロジェクトを作成してください</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- タスク一覧 -->
+  <div id="view-tasks" class="view">
+    <div class="content-inner">
+      <div class="view-header">
+        <h2 class="view-title">タスク一覧</h2>
+        <button class="btn btn-primary btn-sm" onclick="openTaskModal()">＋ タスクを追加</button>
+      </div>
+
+      <!-- フィルターバー -->
+      <div class="filter-bar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="taskSearch" class="search-input" placeholder="タスク名・担当者で検索...">
+        </div>
+        <div class="filters">
+          <select id="taskFilterProject" class="filter-select">
+            <option value="">すべてのプロジェクト</option>
+          </select>
+          <select id="taskFilterStatus" class="filter-select">
+            <option value="">すべてのステータス</option>
+            <option value="未実施">未実施</option>
+            <option value="進行中">進行中</option>
+            <option value="保留">保留</option>
+            <option value="完了">完了</option>
+          </select>
+          <select id="taskFilterPriority" class="filter-select">
+            <option value="">すべての優先度</option>
+            <option value="高">高</option>
+            <option value="中">中</option>
+            <option value="低">低</option>
+          </select>
+          <select id="taskFilterAssignee" class="filter-select">
+            <option value="">すべての担当者</option>
+          </select>
+          <select id="taskSort" class="filter-select">
+            <option value="deadline_asc">期限（近い順）</option>
+            <option value="deadline_desc">期限（遠い順）</option>
+            <option value="priority_desc">優先度（高い順）</option>
+            <option value="created_desc">登録日（新しい順）</option>
+            <option value="hours_desc">予定工数（多い順）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- タスクテーブル -->
+      <div class="table-wrap">
+        <table class="task-table" id="taskTable">
+          <thead>
+            <tr>
+              <th>タスク名</th>
+              <th>プロジェクト</th>
+              <th>担当者</th>
+              <th>開始日</th>
+              <th>期限</th>
+              <th>残り</th>
+              <th>予定工数</th>
+              <th>実績工数</th>
+              <th>進捗</th>
+              <th>ステータス</th>
+              <th>優先度</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="taskTableBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="taskEmpty" style="display:none">
+        <div class="empty-icon">📋</div>
+        <p class="empty-text">タスクがありません</p>
+        <p class="empty-sub">「タスクを追加」から新しいタスクを作成してください</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 工数レポート -->
+  <div id="view-report" class="view">
+    <div class="content-inner">
+      <div class="view-header">
+        <h2 class="view-title">工数レポート</h2>
+        <div class="filters">
+          <select id="reportFilterProject" class="filter-select">
+            <option value="">すべてのプロジェクト</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 担当者別テーブル -->
+      <div class="section-card">
+        <h3 class="section-title">担当者別 工数一覧</h3>
+        <div class="table-wrap">
+          <table class="report-table" id="reportAssigneeTable">
+            <thead>
+              <tr>
+                <th>担当者</th>
+                <th>タスク数</th>
+                <th>予定工数</th>
+                <th>実績工数</th>
+                <th>消化率</th>
+                <th>未完了タスク</th>
+              </tr>
+            </thead>
+            <tbody id="reportAssigneeBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- プロジェクト別テーブル -->
+      <div class="section-card" style="margin-top:20px">
+        <h3 class="section-title">プロジェクト別 工数一覧</h3>
+        <div class="table-wrap">
+          <table class="report-table" id="reportProjectTable">
+            <thead>
+              <tr>
+                <th>プロジェクト</th>
+                <th>タスク数</th>
+                <th>予定工数</th>
+                <th>実績工数</th>
+                <th>消化率</th>
+                <th>期限超過</th>
+                <th>完了率</th>
+              </tr>
+            </thead>
+            <tbody id="reportProjectBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 詳細タスク工数 -->
+      <div class="section-card" style="margin-top:20px">
+        <h3 class="section-title">タスク別 工数詳細</h3>
+        <div class="table-wrap">
+          <table class="report-table" id="reportTaskTable">
+            <thead>
+              <tr>
+                <th>タスク名</th>
+                <th>プロジェクト</th>
+                <th>担当者</th>
+                <th>期限</th>
+                <th>予定工数</th>
+                <th>実績工数</th>
+                <th>差異</th>
+                <th>ステータス</th>
+              </tr>
+            </thead>
+            <tbody id="reportTaskBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ========== プロジェクト追加・編集モーダル ========== -->
+<div class="modal-overlay" id="projectModalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="projectModalTitle">プロジェクトを追加</h2>
+      <button class="modal-close" onclick="closeProjectModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="projectForm">
+        <input type="hidden" id="projectId">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label required">プロジェクト名</label>
+            <input type="text" id="projectName" class="form-input" placeholder="プロジェクト名を入力..." required>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">開始日</label>
+            <input type="date" id="projectStartDate" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label">終了期限</label>
+            <input type="date" id="projectEndDate" class="form-input">
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label required">ステータス</label>
+            <select id="projectStatus" class="form-select" required>
+              <option value="">選択してください</option>
+              <option value="計画中">計画中</option>
+              <option value="進行中">進行中</option>
+              <option value="保留">保留</option>
+              <option value="完了">完了</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">カラー</label>
+            <div class="color-picker" id="projectColorPicker">
+              <span class="color-dot active" data-color="#4f46e5" style="background:#4f46e5"></span>
+              <span class="color-dot" data-color="#0ea5e9" style="background:#0ea5e9"></span>
+              <span class="color-dot" data-color="#10b981" style="background:#10b981"></span>
+              <span class="color-dot" data-color="#f59e0b" style="background:#f59e0b"></span>
+              <span class="color-dot" data-color="#ef4444" style="background:#ef4444"></span>
+              <span class="color-dot" data-color="#8b5cf6" style="background:#8b5cf6"></span>
+              <span class="color-dot" data-color="#ec4899" style="background:#ec4899"></span>
+              <span class="color-dot" data-color="#64748b" style="background:#64748b"></span>
+            </div>
+            <input type="hidden" id="projectColor" value="#4f46e5">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">説明</label>
+            <textarea id="projectDescription" class="form-textarea" rows="3" placeholder="プロジェクトの説明..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeProjectModal()">キャンセル</button>
+          <button type="submit" class="btn btn-primary" id="projectSubmitBtn">登録する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========== タスク追加・編集モーダル ========== -->
+<div class="modal-overlay" id="taskModalOverlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h2 class="modal-title" id="taskModalTitle">タスクを追加</h2>
+      <button class="modal-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="taskForm">
+        <input type="hidden" id="taskId">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label required">タスク名</label>
+            <input type="text" id="taskTitle" class="form-input" placeholder="タスク名を入力..." required>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">プロジェクト</label>
+            <select id="taskProject" class="form-select">
+              <option value="">なし</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">担当者</label>
+            <input type="text" id="taskAssignee" class="form-input" placeholder="担当者名..." required>
+          </div>
+        </div>
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label class="form-label required">優先度</label>
+            <select id="taskPriority" class="form-select" required>
+              <option value="">選択</option>
+              <option value="高">🔴 高</option>
+              <option value="中">🟡 中</option>
+              <option value="低">🟢 低</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">ステータス</label>
+            <select id="taskStatus" class="form-select" required>
+              <option value="">選択</option>
+              <option value="未実施">未実施</option>
+              <option value="進行中">進行中</option>
+              <option value="保留">保留</option>
+              <option value="完了">完了</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">進捗 (<span id="taskProgressValue">0</span>%)</label>
+            <input type="range" id="taskProgress" class="form-range" min="0" max="100" step="5" value="0">
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">開始日</label>
+            <input type="date" id="taskStartDate" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label">期限</label>
+            <input type="date" id="taskDeadline" class="form-input">
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label class="form-label">予定工数（時間）</label>
+            <input type="number" id="taskEstHours" class="form-input" placeholder="例: 8" min="0" step="0.5">
+          </div>
+          <div class="form-group">
+            <label class="form-label">実績工数（時間）</label>
+            <input type="number" id="taskActHours" class="form-input" placeholder="例: 6.5" min="0" step="0.5">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">作業説明</label>
+            <textarea id="taskDescription" class="form-textarea" rows="3" placeholder="タスクの詳細..."></textarea>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">備考</label>
+            <textarea id="taskNotes" class="form-textarea" rows="2" placeholder="備考・メモ..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeTaskModal()">キャンセル</button>
+          <button type="submit" class="btn btn-primary" id="taskSubmitBtn">登録する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========== タスク詳細モーダル ========== -->
+<div class="modal-overlay" id="taskDetailOverlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h2 class="modal-title" id="taskDetailTitle"></h2>
+      <button class="modal-close" onclick="closeTaskDetail()">✕</button>
+    </div>
+    <div class="modal-body" id="taskDetailBody"></div>
+  </div>
+</div>
+
+<!-- ========== プロジェクト詳細モーダル ========== -->
+<div class="modal-overlay" id="projectDetailOverlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <h2 class="modal-title" id="projectDetailTitle"></h2>
+      <button class="modal-close" onclick="closeProjectDetail()">✕</button>
+    </div>
+    <div class="modal-body" id="projectDetailBody"></div>
+  </div>
+</div>
+
+<!-- ========== 削除確認 ========== -->
+<div class="modal-overlay" id="deleteOverlay">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h2 class="modal-title">削除の確認</h2>
+      <button class="modal-close" onclick="closeDeleteConfirm()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:1.5rem;" id="deleteMessage">この項目を削除しますか？この操作は元に戻せません。</p>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeDeleteConfirm()">キャンセル</button>
+        <button class="btn btn-danger" id="deleteConfirmBtn">削除する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
